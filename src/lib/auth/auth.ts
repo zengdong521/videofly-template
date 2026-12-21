@@ -4,6 +4,7 @@ import { creem } from "@creem_io/better-auth";
 import { magicLink } from "better-auth/plugins";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
+import { after } from "next/server";
 
 import {
   CreditTransType,
@@ -116,6 +117,27 @@ const plugins: AuthPlugin[] = [
   }),
 ];
 
+/**
+ * Creem 插件（@creem_io/better-auth）调用 onGrantAccess / onCheckoutCompleted 时不会 await，
+ * Webhook 会先返回 200。在 Vercel 等 Serverless 环境里，响应返回后函数可能被冻结，
+ * 未完成的数据库写入（积分入账）会丢失。用 next/server 的 after() 让平台等这些任务跑完。
+ */
+function runAfterResponse(label: string, task: () => Promise<void>) {
+  const run = async () => {
+    try {
+      await task();
+    } catch (error) {
+      console.error(`[Creem] ${label} failed`, error);
+    }
+  };
+  try {
+    after(run);
+  } catch {
+    // 不在请求上下文中（如脚本调用）时直接执行
+    void run();
+  }
+}
+
 if (env.CREEM_API_KEY) {
   plugins.push(
     creem({
@@ -125,7 +147,8 @@ if (env.CREEM_API_KEY) {
       persistSubscriptions: true,
       defaultSuccessUrl: "/dashboard",
 
-      onGrantAccess: async ({ product, customer, metadata }) => {
+      onGrantAccess: (data) => runAfterResponse("onGrantAccess", async () => {
+        const { product, customer, metadata } = data;
         console.log(`[Creem] onGrantAccess called`, {
           productId: product?.id,
           productName: product?.name,
@@ -190,14 +213,14 @@ if (env.CREEM_API_KEY) {
         });
 
         console.log(`[Creem] Subscription processed: ${orderNo}`);
-      },
+      }),
 
       onRevokeAccess: async ({ customer, product }) => {
         console.log("Creem access revoked:", { customer, product });
       },
 
       // 处理一次性购买（checkout.completed 事件不触发 onGrantAccess）
-      onCheckoutCompleted: async (checkoutData) => {
+      onCheckoutCompleted: (checkoutData) => runAfterResponse("onCheckoutCompleted", async () => {
         // 只处理一次性购买（onetime）
         // billing_type 可能是 "onetime" 或 "one-time" 取决于 API 版本
         const productType = checkoutData.product?.billing_type as string;
@@ -209,7 +232,7 @@ if (env.CREEM_API_KEY) {
         const product = checkoutData.product;
         const productConfig = getProductById(product.id);
         if (!productConfig) {
-          console.error(`[Creem] Unknown product in checkout: ${product.id}`);
+          console.error(`[Creem] Unknown product in checkout, credits NOT granted: ${product.id}`);
           return;
         }
 
@@ -257,7 +280,7 @@ if (env.CREEM_API_KEY) {
         });
 
         console.log(`[Creem] One-time purchase completed: ${orderNo}`);
-      },
+      }),
     })
   );
 }

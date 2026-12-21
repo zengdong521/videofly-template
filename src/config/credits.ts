@@ -63,6 +63,7 @@ import {
   CREDIT_EXPIRATION,
   SUBSCRIPTION_PRODUCTS,
   CREDIT_PACKAGES,
+  WEBHOOK_ONLY_CREDIT_PACKAGES,
   VIDEO_MODEL_PRICING,
 } from "./pricing-user";
 
@@ -285,13 +286,30 @@ export function getOnetimeProducts(): CreditPackageConfig[] {
   );
 }
 
-/** 根据产品 ID 获取配置 */
+/** 仅用于 Webhook 入账、不在定价页展示的一次性商品 */
+const WEBHOOK_ONLY_PACKAGES: CreditPackageConfig[] = WEBHOOK_ONLY_CREDIT_PACKAGES
+  .filter((pkg) => pkg.enabled)
+  .map((pkg) => ({
+    id: pkg.id,
+    name: pkg.name,
+    credits: pkg.credits,
+    price: {
+      amount: usdToCents(pkg.priceUsd),
+      currency: "USD",
+    },
+    type: "one-time" as const,
+    expireDays: CREDIT_EXPIRATION.purchaseDays,
+    features: pkg.features || [],
+  }));
+
+/** 根据产品 ID 获取配置（包括仅用于 Webhook 入账的商品） */
 export function getProductById(productId: string): CreditPackageConfig | null {
-  const all = {
-    ...CREDITS_CONFIG.subscriptions,
-    ...CREDITS_CONFIG.packages,
-  };
-  return Object.values(all).find(p => p.id === productId) || null;
+  const all = [
+    ...Object.values(CREDITS_CONFIG.subscriptions),
+    ...Object.values(CREDITS_CONFIG.packages),
+    ...WEBHOOK_ONLY_PACKAGES,
+  ];
+  return all.find((p) => p.id === productId) || null;
 }
 
 /** 获取产品过期天数 */
