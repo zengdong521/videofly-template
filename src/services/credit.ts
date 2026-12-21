@@ -352,6 +352,7 @@ export class CreditService {
     transType?: CreditTransType;
     expiryDays?: number;
     remark?: string;
+    deduplicateOrder?: boolean;
   }): Promise<{ packageId: number }> {
     const transType = params.transType || CreditTransType.ORDER_PAY;
     const expiryDays =
@@ -359,6 +360,17 @@ export class CreditService {
     const expiredAt = new Date(Date.now() + expiryDays * 24 * 60 * 60 * 1000);
 
     return db.transaction(async (trx) => {
+      if (params.deduplicateOrder) {
+        // Serialize webhook retries for the same order before looking up the grant.
+        await trx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${params.orderNo}, 0))`);
+        const [existing] = await trx
+          .select({ id: creditPackages.id })
+          .from(creditPackages)
+          .where(eq(creditPackages.orderNo, params.orderNo))
+          .limit(1);
+        if (existing) return { packageId: existing.id };
+      }
+
       const [pkgResult] = await trx
         .insert(creditPackages)
         .values({
