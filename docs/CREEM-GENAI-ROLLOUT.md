@@ -15,6 +15,7 @@
 | 一次性 | $14.90 / 280 | $39.90 / 960 | $99.90 / 2850 | 关 |
 
 - [ ] 年付一次发全年积分；Standard 和 Pro Pack 仅限订阅用户。确认没有其他未披露的收费项目。核对订阅管理、有效客服邮箱、退费条款、隐私声明生效日期、品牌与模型提供方关系。确认首页、工具和示例素材已获授权，且无禁用内容。
+- [ ] 用对应环境的密钥运行 `pnpm exec dotenv -e .env.local -- tsx scripts/creem-rollout-preflight.ts`。此命令只读核对启用的商品和 $1 验收商品；`401` 或 `403` 时停止，不输出密钥。沙盒未配置的商品会报告不可用。
 - [ ] **业务决策**：原系统赠送 10 积分有效 30 天、一次购买有效 365 天。当前钱包初始赠送未设过期，Creem 一次性商品积分不自动过期，合并迁移也不会保留原包到期时间。必须先确认并同步公示新规则，或实现等效到期处理后再启用。未确认前不要上线或迁移。订阅重置要测试不会清空其他来源的余额。
 - [ ] 对照 `.env.example` 配置 `NEXT_PUBLIC_BILLING_PROVIDER=creem`、`NEXT_PUBLIC_APP_URL`、`CREEM_API_KEY`、`CREEM_WEBHOOK_SECRET`、`CREEM_GENERATION_MODE`。开发和 Vercel Preview 使用 `test` 与测试密钥；Vercel Production 和其他生产运行时拒绝 `test`，Vercel Preview 拒绝 `live`。核实 `/api/auth/creem/webhook` 验签及生成回调；新模式不在 webhook 重复入账。**模式为空时新结账、门户和生成不可用**，不可直接部署。旧实例和旧支付入口不可与新系统同时发放积分。
 - [ ] Preview 只给整改分支配置隔离数据库 `DATABASE_URL`、沙盒密钥和预览站自己的 `NEXT_PUBLIC_APP_URL`；不要沿用生产数据库或登录回调。在服务端变量 `CREEM_TEST_PRODUCT_IDS` 中填 JSON 对照，例如 `{"prod_<正式Starter ID>":"prod_<测试Starter ID>"}`。只映射已配置同价、同积分与审核规则的测试商品；未映射档位的沙盒结账会被拦截。不要把沙盒变量同时设置到 Production。

@@ -1,6 +1,6 @@
 import { Creem } from "creem-genai";
 import { and, eq, gt, isNull, or } from "drizzle-orm";
-import { getProductById } from "@/config/credits";
+import { getProductById, type CreditPackageConfig } from "@/config/credits";
 import { NEW_USER_GIFT } from "@/config/pricing-user";
 import { creditPackages, db, generationCharges, generationWallets, users } from "@/db";
 import { ApiError } from "@/lib/api/error";
@@ -58,6 +58,25 @@ export function catalogProductId(id: string) {
     for (const [live, sandbox] of mapping) if (sandbox === id) return live;
   }
   return id;
+}
+
+type CheckoutProduct = Pick<Awaited<ReturnType<Creem["products"]["get"]>>["result"],
+  "features" | "status" | "price" | "currency" | "billingType" | "billingPeriod">;
+
+export function hasExpectedGenerationDelivery(
+  product: CheckoutProduct,
+  plan: CreditPackageConfig,
+) {
+  const grants = product.features?.flatMap(feature =>
+    feature.customerCredits ? [feature.customerCredits] : []) ?? [];
+  const [grant] = grants;
+  return product.status === "active" && grants.length === 1 &&
+    grant.requiresModeration === true &&
+    Boolean(grant.resetsEachPeriod) === Boolean(plan.billingPeriod) &&
+    grant.amount === String(plan.credits) &&
+    product.price === plan.price.amount && product.currency === plan.price.currency &&
+    product.billingType === (plan.billingPeriod ? "recurring" : "onetime") &&
+    product.billingPeriod === (plan.billingPeriod ? `every-${plan.billingPeriod}` : "once");
 }
 
 // Never pass SDK errors (which may include complete requests) to API logging.

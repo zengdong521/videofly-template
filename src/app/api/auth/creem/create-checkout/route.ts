@@ -4,7 +4,7 @@ import { requireAuth } from "@/lib/api/auth";
 import { ApiError } from "@/lib/api/error";
 import { handleApiError } from "@/lib/api/response";
 import { getSiteUrl } from "@/lib/site-url";
-import { checkoutProductId, generationClient, isSubscriber, remote, walletFor } from "@/services/creem-generation";
+import { checkoutProductId, generationClient, hasExpectedGenerationDelivery, isSubscriber, remote, walletFor } from "@/services/creem-generation";
 
 // Keep the Better Auth client contract, but never accept customer or referenceId from the browser.
 export async function POST(request: Request) {
@@ -21,13 +21,7 @@ export async function POST(request: Request) {
     const client = generationClient();
     const productId = checkoutProductId(plan.id);
     const { result } = await remote(() => client.products.get({ id: productId }));
-    const grants = result.features?.filter(f => f.customerCredits) ?? [];
-    const grant = grants[0]?.customerCredits;
-    if (result.status !== "active" || grants.length !== 1 || !grant?.requiresModeration ||
-      Boolean(grant.resetsEachPeriod) !== Boolean(plan.billingPeriod) || grant.amount !== String(plan.credits) ||
-      result.price !== plan.price.amount || result.currency !== "USD" ||
-      result.billingType !== (plan.billingPeriod ? "recurring" : "onetime") ||
-      result.billingPeriod !== (plan.billingPeriod ? `every-${plan.billingPeriod}` : "once")) {
+    if (!hasExpectedGenerationDelivery(result, plan)) {
       throw new ApiError("This product is temporarily unavailable. Please contact support.", 503);
     }
     const { customerId } = await walletFor(user.id, client);

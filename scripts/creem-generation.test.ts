@@ -3,7 +3,7 @@ import test from "node:test";
 import type { Creem } from "creem-genai";
 import { getOnetimeProducts, getProductById } from "../src/config/credits";
 import { CREDIT_PACKAGES, CREEM_VERIFICATION_PACK } from "../src/config/pricing-user";
-import { catalogProductId, checkoutProductId, generationClient, screenAndDebit, screenMedia } from "../src/services/creem-generation";
+import { catalogProductId, checkoutProductId, generationClient, hasExpectedGenerationDelivery, screenAndDebit, screenMedia } from "../src/services/creem-generation";
 
 const charge = { accountId: "acc_1", videoUuid: "vid_1", prompt: "Morning sun", cost: 60 };
 const allow = { id: "mod_1", decision: "allow", prompt: charge.prompt };
@@ -148,4 +148,18 @@ test("the verification pack can be looked up without appearing in the public cat
   assert.deepEqual(pack?.price, { amount: 100, currency: "USD" });
   assert.ok(!getOnetimeProducts().some(product => product.id === id));
   assert.ok(!CREDIT_PACKAGES.some(product => product.id === id));
+});
+
+test("catalog preflight rejects missing, duplicate or unmoderated delivery", () => {
+  const pack = getProductById(CREEM_VERIFICATION_PACK.id);
+  assert.ok(pack);
+  const grant = { amount: "60", unitLabel: "credits", requiresModeration: true };
+  const feature = { id: "feat_verification", externalId: null, type: "customerCredits" as const, description: "Verification", customerCredits: grant };
+  const product = { status: "active", price: 100, currency: "USD", billingType: "onetime", billingPeriod: "once" } as const;
+  assert.ok(hasExpectedGenerationDelivery({ ...product, features: [feature] }, pack));
+  assert.ok(!hasExpectedGenerationDelivery(product, pack));
+  assert.ok(!hasExpectedGenerationDelivery({ ...product, features: [feature, feature] }, pack));
+  for (const mismatch of [{ requiresModeration: false }, { amount: "61" }, { resetsEachPeriod: true }]) {
+    assert.ok(!hasExpectedGenerationDelivery({ ...product, features: [{ ...feature, customerCredits: { ...grant, ...mismatch } }] }, pack));
+  }
 });
