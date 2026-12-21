@@ -81,6 +81,22 @@ export const users = pgTable("user", {
   isAdmin: boolean("isAdmin").default(false).notNull(),
 });
 
+export const generationWallets = pgTable("generation_wallets", {
+  userId: text("user_id").primaryKey(),
+  customerId: text("customer_id").notNull().unique(),
+  accountId: text("account_id").notNull().unique(),
+});
+
+export const generationCharges = pgTable("generation_charges", {
+  videoUuid: text("video_uuid").primaryKey(),
+  accountId: text("account_id").notNull(),
+  moderationId: text("moderation_id").notNull().unique(),
+  debitId: text("debit_id").unique(),
+  reversalId: text("reversal_id").unique(),
+  state: text("state").notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
 export const creemSubscriptions = pgTable(
   "creem_subscriptions",
   {

@@ -1,6 +1,8 @@
 import { NextRequest } from "next/server";
 
 import { requireAuth } from "@/lib/api/auth";
+import { getProductById } from "@/config/credits";
+import { generationClient, remote, walletFor } from "@/services/creem-generation";
 import { apiSuccess, handleApiError } from "@/lib/api/response";
 import { db } from "@/db";
 import { creditPackages } from "@/db/schema";
@@ -22,6 +24,28 @@ export async function GET(request: NextRequest) {
 
     const limit = Number.parseInt(searchParams.get("limit") || "20");
     const cursor = searchParams.get("cursor");
+    if (process.env.CREEM_GENERATION_MODE) {
+      const client = generationClient();
+      const { customerId } = await walletFor(user.id, client);
+      const orders = await remote(() => client.customers.getOrders({
+        id: customerId, pageNumber: Math.max(1, Number.parseInt(cursor || "1") || 1),
+        pageSize: Math.min(100, Math.max(1, limit || 20)),
+      }));
+      return apiSuccess({
+        user: { id: user.id, email: user.email, createdAt: user.createdAt },
+        invoices: orders.items.map(order => {
+          const plan = getProductById(order.product);
+          return {
+            id: order.id, userId: user.id, amount: (order.amountPaid ?? order.amount) / 100,
+            currency: order.currency, status: order.status, createdAt: order.createdAt,
+            items: [{ type: plan?.billingPeriod ? "subscription" : "credits",
+              description: plan?.name ?? order.product, quantity: 1 }],
+          };
+        }),
+        hasMore: !!orders.pagination.nextPage,
+        nextCursor: orders.pagination.nextPage?.toString() ?? null,
+      });
+    }
 
     // Get ORDER_PAY type value
     const orderPayType: CreditTransType = "ORDER_PAY";

@@ -7,9 +7,9 @@ import { z } from "zod";
 import "@/lib/proxy-config";
 
 const generateSchema = z.object({
-  prompt: z.string().min(1).max(5000),
+  prompt: z.string().trim().min(1).max(5000),
   model: z.string().min(1),
-  duration: z.number().optional(),
+  duration: z.number().int().positive().optional(),
   aspectRatio: z.string().optional(),
   quality: z.string().optional(),
   imageUrl: z.string().url().optional(),
@@ -25,7 +25,9 @@ export async function POST(request: NextRequest) {
   try {
     const user = await requireAuth(request);
     const body = await request.json();
-    const data = generateSchema.parse(body);
+    const parsed = generateSchema.safeParse(body);
+    if (!parsed.success) return Response.json({ success: false, error: { message: "Invalid generation request" } }, { status: 400 });
+    const data = parsed.data;
 
     const result = await videoService.generate({
       userId: user.id,

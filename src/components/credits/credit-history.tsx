@@ -129,7 +129,7 @@ export function CreditHistory({ transactions, hasMore, onLoadMore }: CreditHisto
                       </span>
                     </td>
                     <td className="px-4 py-3 text-sm text-right text-muted-foreground">
-                      {transaction.balanceAfter}
+                      {transaction.balanceAfter ?? "-"}
                     </td>
                   </tr>
                 );

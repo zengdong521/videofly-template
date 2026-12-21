@@ -319,7 +319,7 @@ export default async function PrivacyPage({
                                         <svg className="w-4 h-4 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                                         </svg>
-                                        <span>支付处理服务</span>
+                                        <span>Creem 处理支付和积分，包括邮箱、账户标识和交易记录。生成提示词与任务标识用于安全审核。上传素材可能交由内容审核服务和模型供应商处理。</span>
                                     </div>
                                     <div className="flex items-center gap-2">
                                         <svg className="w-4 h-4 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -656,7 +656,7 @@ export default async function PrivacyPage({
                                         <svg className="w-4 h-4 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                                         </svg>
-                                        <span>Payment Processing</span>
+                                        <span>Creem processes payments and credits using email, account identifiers and transactions. We share prompts and task identifiers with Creem for safety screening. Content safety and model providers may process uploaded media.</span>
                                     </div>
                                     <div className="flex items-center gap-2">
                                         <svg className="w-4 h-4 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">

@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 
 import { creditService, type CreditTransType } from "@/services/credit";
+import { generationClient, remote, walletFor } from "@/services/creem-generation";
 
 import { requireAuth } from "@/lib/api/auth";
 import { apiSuccess, handleApiError } from "@/lib/api/response";
@@ -22,6 +23,21 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
 
     const limit = Number.parseInt(searchParams.get("limit") || "20");
+    if (process.env.CREEM_GENERATION_MODE) {
+      const client = generationClient();
+      const { accountId } = await walletFor(user.id, client);
+      const { result } = await remote(() => client.customerCredits.listEntries({
+        id: accountId, limit: Math.min(100, Math.max(1, limit || 20)),
+        startingAfter: searchParams.get("cursor") || undefined,
+      }));
+      const transactions = result.data.map(entry => ({
+        id: entry.id, userId: user.id, createdAt: entry.createdAt, remark: entry.transactionId,
+        balanceAfter: null, videoUuid: null, transType: entry.side,
+        credits: Number(entry.amount) * (entry.side === "debit" ? -1 : 1),
+      }));
+      return apiSuccess({ transactions, hasMore: result.hasMore,
+        nextCursor: result.hasMore ? transactions.at(-1)?.id : null });
+    }
     const offset = Number.parseInt(searchParams.get("cursor") || searchParams.get("offset") || "0");
 
     const result = await creditService.getHistory(user.id, {

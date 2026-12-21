@@ -1,4 +1,5 @@
-import { VideoStatus, db, videos } from "@/db";
+import { VideoStatus, db, videos, generationCharges } from "@/db";
+import { chargeGeneration, reverseCharge, screenMedia } from "./creem-generation";
 import { and, desc, eq, lt } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { getStorage } from "@/lib/storage";
@@ -48,37 +49,11 @@ export class VideoService {
   }
 
   /**
-   * Parse insufficient credits error and convert to structured ApiError
-   */
-  private toInsufficientCreditsApiError(
-    error: unknown,
-    fallbackRequiredCredits: number
-  ): ApiError | null {
-    const message = error instanceof Error ? error.message : String(error);
-    const match = message.match(
-      /Insufficient credits\.\s*Required:\s*(\d+)(?:,\s*Available:\s*(\d+))?/i
-    );
-    if (!match) return null;
-
-    const requiredCredits =
-      Number.parseInt(match[1] || "", 10) || fallbackRequiredCredits;
-    const availableCredits = match[2]
-      ? Number.parseInt(match[2], 10)
-      : undefined;
-
-    return new ApiError("Insufficient credits", 402, {
-      code: "INSUFFICIENT_CREDITS",
-      requiredCredits,
-      availableCredits,
-    });
-  }
-
-  /**
    * Create video generation task
    */
   async generate(params: GenerateVideoParams): Promise<VideoGenerationResult> {
     const modelConfig = getModelConfig(params.model);
-    if (!modelConfig) {
+    if (!modelConfig || modelConfig.enabled === false) {
       throw new ApiError(`Unsupported model: ${params.model}`, 400, {
         code: "UNSUPPORTED_MODEL",
         model: params.model,
@@ -174,6 +149,10 @@ export class VideoService {
     }
 
     const videoUuid = `vid_${nanoid(21)}`;
+    await screenMedia(params.userId, [...new Set([
+      ...(params.imageUrl ? [params.imageUrl] : []), ...(params.imageUrls ?? []),
+      ...(params.videoUrls ?? []), ...(params.audioUrls ?? []),
+    ])]);
 
     const [videoResult] = await db
       .insert(videos)
@@ -208,58 +187,27 @@ export class VideoService {
       throw new Error("Failed to create video record");
     }
 
-    let freezeResult: { success: boolean; holdId: number };
     try {
-      freezeResult = await creditService.freeze({
-        userId: params.userId,
-        credits: creditsRequired,
-        videoUuid: videoResult.uuid,
-      });
+      await chargeGeneration(params.userId, videoUuid, params.prompt, creditsRequired);
     } catch (error) {
       await db
         .update(videos)
         .set({
           status: VideoStatus.FAILED,
-          errorMessage: String(error),
+          creditsUsed: 0,
+          errorMessage: error instanceof ApiError ? error.message : "Unable to authorize generation",
           updatedAt: new Date(),
         })
         .where(eq(videos.uuid, videoResult.uuid));
 
-      const insufficientCreditsError = this.toInsufficientCreditsApiError(
-        error,
-        creditsRequired
-      );
-      if (insufficientCreditsError) {
-        throw insufficientCreditsError;
-      }
       throw error;
     }
 
-    if (!freezeResult.success) {
-      await db
-        .update(videos)
-        .set({
-          status: VideoStatus.FAILED,
-          errorMessage: `Insufficient credits. Required: ${creditsRequired}`,
-          updatedAt: new Date(),
-        })
-        .where(eq(videos.uuid, videoResult.uuid));
-      throw new ApiError("Insufficient credits", 402, {
-        code: "INSUFFICIENT_CREDITS",
-        requiredCredits: creditsRequired,
-      });
-    }
-
-    const provider = getProvider(actualProvider);
-
-    const callbackUrl = this.callbackBaseUrl
-      ? generateSignedCallbackUrl(
-        `${this.callbackBaseUrl}/${actualProvider}`,
-        videoResult.uuid
-      )
-      : undefined;
-
     try {
+      const provider = getProvider(actualProvider);
+      const callbackUrl = this.callbackBaseUrl
+        ? generateSignedCallbackUrl(`${this.callbackBaseUrl}/${actualProvider}`, videoUuid)
+        : undefined;
       const result = await provider.createTask({
         model: params.model,
         prompt: params.prompt,
@@ -284,7 +232,7 @@ export class VideoService {
           provider: actualProvider,
           updatedAt: new Date(),
         })
-        .where(eq(videos.uuid, videoResult.uuid));
+        .where(and(eq(videos.uuid, videoUuid), eq(videos.status, VideoStatus.PENDING)));
 
       return {
         videoUuid: videoResult.uuid,
@@ -295,16 +243,7 @@ export class VideoService {
         creditsUsed: creditsRequired,
       };
     } catch (error) {
-      await creditService.release(videoResult.uuid);
-
-      await db
-        .update(videos)
-        .set({
-          status: VideoStatus.FAILED,
-          errorMessage: String(error),
-          updatedAt: new Date(),
-        })
-        .where(eq(videos.uuid, videoResult.uuid));
+      await this.tryFailGeneration(videoUuid, "Could not start generation");
       throw error;
     }
   }
@@ -332,7 +271,10 @@ export class VideoService {
       return;
     }
 
-    if (video.externalTaskId && video.externalTaskId !== result.taskId) {
+    if (video.status === VideoStatus.PENDING && !video.externalTaskId) {
+      throw new Error("Provider task not yet linked; retry callback");
+    }
+    if (video.provider !== providerType || !video.externalTaskId || video.externalTaskId !== result.taskId) {
       console.error(
         `Task ID mismatch: expected ${video.externalTaskId}, got ${result.taskId}`
       );
@@ -341,7 +283,7 @@ export class VideoService {
 
     if (result.status === "completed" && result.videoUrl) {
       await this.tryCompleteGeneration(video.uuid, result);
-    } else if (result.status === "failed") {
+    } else if (result.status === "failed" || result.status === "completed") {
       await this.tryFailGeneration(video.uuid, result.error?.message);
     }
   }
@@ -388,7 +330,7 @@ export class VideoService {
           };
         }
 
-        if (result.status === "failed") {
+        if (result.status === "failed" || result.status === "completed") {
           const updated = await this.tryFailGeneration(
             video.uuid,
             result.error?.message
@@ -405,7 +347,7 @@ export class VideoService {
               status: VideoStatus.GENERATING,
               updatedAt: new Date(),
             })
-            .where(eq(videos.uuid, video.uuid));
+            .where(and(eq(videos.uuid, video.uuid), eq(videos.status, VideoStatus.PENDING)));
           return { status: VideoStatus.GENERATING };
         }
       } catch (error) {
@@ -440,12 +382,13 @@ export class VideoService {
     videoUuid: string,
     result: VideoTaskResponse
   ): Promise<{ status: string; videoUrl?: string | null }> {
+    const deliveryFailure = new Error("Could not save generated video");
     return db.transaction(async (trx) => {
       const [video] = await trx
         .select()
         .from(videos)
         .where(eq(videos.uuid, videoUuid))
-        .limit(1);
+        .for("update");
 
       if (!video) {
         throw new Error("Video not found");
@@ -474,15 +417,23 @@ export class VideoService {
         })
         .where(eq(videos.uuid, videoUuid));
 
-      const storage = getStorage();
       const key = `videos/${videoUuid}/${Date.now()}.mp4`;
-      const uploaded = await storage.downloadAndUpload({
-        sourceUrl: result.videoUrl!,
-        key,
-        contentType: "video/mp4",
-      });
+      let uploaded;
+      try {
+        uploaded = await getStorage().downloadAndUpload({
+          sourceUrl: result.videoUrl!,
+          key,
+          contentType: "video/mp4",
+        });
+      } catch {
+        throw deliveryFailure;
+      }
 
-      await creditService.settle(videoUuid);
+      const [charge] = await trx.select().from(generationCharges).where(eq(generationCharges.videoUuid, videoUuid));
+      if (!charge) await creditService.settle(videoUuid); // pre-migration hold
+      else if (charge.state !== "debited") throw new Error("Generation not paid");
+      else await trx.update(generationCharges).set({ state: "settled", updatedAt: new Date() })
+        .where(eq(generationCharges.videoUuid, videoUuid));
 
       await trx
         .update(videos)
@@ -504,6 +455,10 @@ export class VideoService {
       });
 
       return { status: VideoStatus.COMPLETED, videoUrl: uploaded.url };
+    }).catch(async error => {
+      if (error !== deliveryFailure) throw error;
+      // Wait for the upload transaction to release the video lock before reversing.
+      return this.tryFailGeneration(videoUuid, deliveryFailure.message);
     });
   }
 
@@ -514,12 +469,12 @@ export class VideoService {
     videoUuid: string,
     errorMessage?: string
   ): Promise<{ status: string; errorMessage?: string | null }> {
-    return db.transaction(async (trx) => {
+    const failed = await db.transaction(async (trx) => {
       const [video] = await trx
         .select()
         .from(videos)
         .where(eq(videos.uuid, videoUuid))
-        .limit(1);
+        .for("update");
 
       if (!video) {
         throw new Error("Video not found");
@@ -529,7 +484,12 @@ export class VideoService {
         return { status: video.status, errorMessage: video.errorMessage };
       }
 
-      await creditService.release(videoUuid);
+      const [charge] = await trx.select().from(generationCharges).where(eq(generationCharges.videoUuid, videoUuid));
+      if (!charge) await creditService.release(videoUuid);
+      else if (charge.state === "debited") {
+        await trx.update(generationCharges).set({ state: "refund_pending", updatedAt: new Date() })
+          .where(eq(generationCharges.videoUuid, videoUuid));
+      }
 
       await trx
         .update(videos)
@@ -552,6 +512,13 @@ export class VideoService {
         errorMessage: errorMessage || "Generation failed",
       };
     });
+    if (failed.status === VideoStatus.FAILED) {
+      const [charge] = await db.select().from(generationCharges).where(eq(generationCharges.videoUuid, videoUuid));
+      if (charge?.state === "refund_pending" && charge.debitId) {
+        await reverseCharge({ ...charge, debitId: charge.debitId });
+      }
+    }
+    return failed;
   }
 
   /**

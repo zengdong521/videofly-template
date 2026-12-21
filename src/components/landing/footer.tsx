@@ -27,6 +27,8 @@ export function LandingFooter() {
       links: [
         { title: t('privacy'), href: "/privacy" },
         { title: t('terms'), href: "/terms" },
+        { title: t('acceptableUse'), href: "/acceptable-use-policy" },
+        { title: t('refundPolicy'), href: "/refund-policy" },
         { title: t('aiDisclaimer'), href: "/ai-disclaimer" },
       ],
     },
@@ -57,6 +59,7 @@ export function LandingFooter() {
             <p className="text-sm text-muted-foreground mb-4">
               {t('description')}
             </p>
+            <a className="text-sm underline break-all" href="mailto:support@donney.pro">support@donney.pro</a>
           </div>
 
           {/* Footer Links */}

@@ -4,7 +4,9 @@
 // Credits Page
 // ============================================
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useCreditsStore } from "@/stores/credits-store";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useCreditBalance, useCreditHistory } from "@/hooks/use-credits";
@@ -17,14 +19,16 @@ interface CreditsPageProps {
 export function CreditsPage({ locale }: CreditsPageProps) {
   const t = useTranslations("dashboard.credits");
   const router = useRouter();
-  const [historyPage, setHistoryPage] = useState(0);
+  const queryClient = useQueryClient();
 
-  const { balance, isLoading: balanceLoading } = useCreditBalance();
+  const { balance, error: balanceError } = useCreditBalance();
   const {
     transactions,
     hasMore,
     fetchNextPage,
     isLoading: historyLoading,
+    error: historyError,
+    isFetchingNextPage,
   } = useCreditHistory();
 
   // Infinite scroll observer
@@ -33,9 +37,8 @@ export function CreditsPage({ locale }: CreditsPageProps) {
   useEffect(() => {
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries[0].isIntersecting && hasMore && !historyLoading) {
+        if (entries[0].isIntersecting && hasMore && !historyLoading && !isFetchingNextPage && !historyError) {
           fetchNextPage();
-          setHistoryPage((prev) => prev + 1);
         }
       },
       { threshold: 1.0 }
@@ -51,7 +54,7 @@ export function CreditsPage({ locale }: CreditsPageProps) {
         observer.unobserve(current);
       }
     };
-  }, [hasMore, historyLoading, fetchNextPage]);
+  }, [hasMore, historyLoading, fetchNextPage, isFetchingNextPage, historyError]);
 
   const handleBuyCredits = () => {
     router.push(`/${locale}/pricing`);
@@ -63,27 +66,24 @@ export function CreditsPage({ locale }: CreditsPageProps) {
     const paymentStatus = searchParams.get("payment");
     const returnTo = searchParams.get("returnTo");
 
-    if (paymentStatus === "success") {
-      // 移除 URL 参数，避免刷新重复触发
-      const newUrl = window.location.pathname;
-      window.history.replaceState({}, "", newUrl);
-
-      // 显示成功提示
-      // toast.success(t("paymentSuccess"));
-
-      // 如果有 returnTo，延迟跳转回去
-      if (returnTo) {
-        const decodedPath = decodeURIComponent(returnTo);
-        // 使用 toast 显示正在跳转
-        // toast.info(t("redirectingBack"));
-
-        // 延迟跳转，让用户看清成功提示
-        setTimeout(() => {
-          router.push(decodedPath);
-        }, 1500);
+    if (paymentStatus !== "success") return;
+    // The redirect is only a refresh hint. Never grant credits from URL parameters.
+    const timer = window.setTimeout(() => {
+      const store = useCreditsStore.getState();
+      store.invalidate();
+      void store.fetchBalance();
+      void queryClient.invalidateQueries({ queryKey: ["credit-balance"] });
+      void queryClient.invalidateQueries({ queryKey: ["credit-history"] });
+      if (returnTo && /^\/[\w/-]+$/.test(returnTo) && !returnTo.startsWith("//")) {
+        router.replace(returnTo);
+      } else {
+        window.history.replaceState(window.history.state, "", window.location.pathname);
       }
-    }
-  }, [router]);
+    }, 1500);
+    return () => window.clearTimeout(timer);
+  }, [router, queryClient]);
+
+  const error = balanceError ?? historyError;
 
   return (
     <div className="space-y-8">
@@ -92,15 +92,20 @@ export function CreditsPage({ locale }: CreditsPageProps) {
         <h1 className="text-2xl font-semibold">{t("title")}</h1>
       </div>
 
-      {/* Balance Card */}
-      <BalanceCard balance={balance ?? null} onBuyCredits={handleBuyCredits} />
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error.message.includes("needs migration") ? t("migrationRequired") : t("unavailable")} {" "}
+          <a className="underline" href="mailto:support@donney.pro">support@donney.pro</a>
+        </p>
+      )}
+      {!balanceError && <BalanceCard balance={balance ?? null} onBuyCredits={handleBuyCredits} />}
 
       {/* Credit History */}
-      <CreditHistory
+      {!historyLoading && !historyError && <CreditHistory
         transactions={transactions}
         hasMore={hasMore}
         onLoadMore={() => fetchNextPage()}
-      />
+      />}
 
       {/* Infinite scroll sentinel */}
       {hasMore && <div ref={observerTarget} className="py-4" />}

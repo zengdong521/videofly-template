@@ -27,6 +27,9 @@ import { CreditTransType } from "@/db/schema";
 export async function POST(request: Request) {
   try {
     const admin = await requireAdmin(request);
+    if (process.env.CREEM_GENERATION_MODE) {
+      return Response.json({ error: "Use the Creem generation wallet" }, { status: 409 });
+    }
 
     const body = await request.json();
     const { userId, credits, expiryDays, remark } = body;

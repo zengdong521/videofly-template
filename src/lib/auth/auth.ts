@@ -121,11 +121,12 @@ if (env.CREEM_API_KEY) {
     creem({
       apiKey: env.CREEM_API_KEY,
       webhookSecret: env.CREEM_WEBHOOK_SECRET,
-      testMode: process.env.NODE_ENV !== "production",
-      persistSubscriptions: true,
+      testMode: env.CREEM_API_KEY.startsWith("creem_test_"),
+      persistSubscriptions: !process.env.CREEM_GENERATION_MODE,
       defaultSuccessUrl: "/dashboard",
 
       onGrantAccess: async ({ product, customer, metadata }) => {
+        if (process.env.CREEM_GENERATION_MODE) return; // Delivery grants credits at purchase and renewal.
         console.log(`[Creem] onGrantAccess called`, {
           productId: product?.id,
           productName: product?.name,
@@ -198,6 +199,7 @@ if (env.CREEM_API_KEY) {
 
       // 处理一次性购买（checkout.completed 事件不触发 onGrantAccess）
       onCheckoutCompleted: async (checkoutData) => {
+        if (process.env.CREEM_GENERATION_MODE) return;
         // 只处理一次性购买（onetime）
         // billing_type 可能是 "onetime" 或 "one-time" 取决于 API 版本
         const productType = checkoutData.product?.billing_type as string;
@@ -289,7 +291,7 @@ export const auth = betterAuth({
       // grantNewUserCredits 内部有幂等性检查，只会发放一次
       // 这样可以覆盖 Email 注册、OAuth 注册等所有场景
       const newSession = ctx.context?.newSession;
-      if (newSession?.user?.id) {
+      if (newSession?.user?.id && !process.env.CREEM_GENERATION_MODE) {
         try {
           // 不等待这个操作，避免阻塞登录/注册响应（虽然它是异步的，但 await 会阻塞中间件链）
           // 但作为 after hook，最好还是 await 确保执行完成，反正数据库查询很快

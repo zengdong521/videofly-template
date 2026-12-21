@@ -6,7 +6,7 @@ import { IconCheck, IconX } from "@tabler/icons-react";
 import { Loader2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 
-import { creem } from "@/lib/auth/client";
+import { creem, useSession } from "@/lib/auth/client";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import * as Icons from "@/components/ui/icons";
@@ -52,19 +52,19 @@ function getStandardFeatures(products: LocalizedPackage[]): FeatureItem[] {
 }
 
 export function DarkPricing({
-  userId,
+  userId: initialUserId,
   dictPrice,
   dictCredits,
 }: DarkPricingProps) {
   const t = useTranslations("PricingCards");
+  const session = useSession();
+  const userId = session.isPending ? initialUserId : session.data?.user.id;
   const [activeTab, setActiveTab] = useState<PricingTab>("monthly");
-  const [hasAccess, setHasAccess] = useState(false);
-  const [activeProductId, setActiveProductId] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const signInModal = useSigninModal();
   const { balance } = useCredits();
-  const userPlan = balance?.plan || "FREE";
-  const isFreeUser = !userPlan || userPlan === "FREE";
+  const activeProductId = userId ? balance?.activeProductId : undefined;
+  const isFreeUser = !userId || !balance?.plan || balance.plan === "FREE";
 
   // 组织产品数据
   const allSubscriptionProducts = useMemo(
@@ -203,7 +203,7 @@ export function DarkPricing({
           >
             {t("yearly")}
             <span className="ml-1.5 rounded-md bg-primary px-2 py-0.5 text-[10px] font-bold text-primary-foreground">
-              20% OFF
+              {t("yearlySavings")}
             </span>
           </TabButton>
         </div>
@@ -214,7 +214,7 @@ export function DarkPricing({
         <div className="mx-auto grid gap-5 bg-inherit py-5 md:grid-cols-[repeat(3,minmax(0,360px))] justify-center">
           {currentProducts.map((product, index) => {
             const isRecommended = product.popular === true;
-            const isCurrent = activeProductId === product.id && hasAccess;
+            const isCurrent = activeProductId === product.id;
 
             // 为每个产品生成对齐后的功能列表
             const alignedFeatures = standardFeatures.map(feature => ({
@@ -238,7 +238,7 @@ export function DarkPricing({
                 buyCreditsLabel={buyCreditsLabel}
                 dictPrice={dictPrice}
                 dictCredits={dictCredits}
-                onCheckout={handleCheckout}
+                onCheckout={activeProductId && product.billingPeriod ? handlePortal : handleCheckout}
                 onPortal={handlePortal}
                 signInModal={signInModal}
               />

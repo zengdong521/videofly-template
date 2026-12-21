@@ -63,11 +63,7 @@ export function BillingList({ invoices, hasMore, onLoadMore }: BillingListProps)
                   </div>
 
                   <div className="text-sm text-muted-foreground">
-                    {invoice.items.map((item, index) => (
-                      <span key={index}>
-                        {item.description} ({item.quantity})
-                      </span>
-                    )).join(", ")}
+                    {invoice.items.map(item => `${item.description} (${item.quantity})`).join(", ")}
                   </div>
                 </div>
 

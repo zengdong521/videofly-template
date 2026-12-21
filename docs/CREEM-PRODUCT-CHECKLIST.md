@@ -1,4 +1,6 @@
-# VideoFly Creem 产品创建清单
+# VideoAI Creem 产品核对清单
+
+> 先读 [AI 生成积分上线和复审流程](./CREEM-GENAI-ROLLOUT.md)。下列 ID 必须在对应店铺、对应模式逐一核对，不要重复建商品。历史元数据仅供对照，不会自动发放 AI 积分，不应把未验证的权益作为公开承诺。
 
 ## 需要在 Creem 创建的产品
 
@@ -96,7 +98,7 @@
 1. 打开 `src/config/pricing-user.ts`
 2. 找到对应产品，将 `id` 字段替换为 Creem 的 Product ID
 
-当前 ID 占位符对照：
+以下是旧模板占位符，禁止用于上线：
 - Basic Monthly: `prod_jsRIeZmqn3L9NN2fiFIn6`
 - Pro Monthly: `prod_3tlZPSRNHZSaNq21zX2Z16`
 - Ultimate Monthly: `prod_3tlZPSRNHZSaNq22zX2Z18`

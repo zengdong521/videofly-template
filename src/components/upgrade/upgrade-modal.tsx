@@ -59,6 +59,14 @@ function UpgradeModalContent() {
     title: tCredits("title"),
     buy_credits: tCredits("buyCredits"),
     packages: {
+      basic: {
+        name: tCredits("packages.basic.name"),
+        description: tCredits("packages.basic.description"),
+      },
+      proPack: {
+        name: tCredits("packages.proPack.name"),
+        description: tCredits("packages.proPack.description"),
+      },
       starter: {
         name: tCredits("packages.starter.name"),
         description: tCredits("packages.starter.description"),

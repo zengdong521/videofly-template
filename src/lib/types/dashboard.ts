@@ -66,6 +66,8 @@ export interface RetryVideoResponse {
 // ============================================
 
 export type CreditTransType =
+  | "credit"
+  | "debit"
   | "order_pay"
   | "subscription"
   | "admin_adjust"
@@ -76,7 +78,7 @@ export interface CreditTransaction {
   id: string;
   userId: string;
   credits: number;
-  balanceAfter: number;
+  balanceAfter: number | null;
   transType: CreditTransType;
   videoUuid: string | null;
   remark: string | null;

@@ -48,7 +48,7 @@
       "users": "位满意用户",
       "rating": "用户评分"
     },
-    "creditsHint": "{credits} 个免费积分开始 • 无需信用卡"
+    "creditsHint": "注册送 {credits} 积分。默认 Seedance 2.0 生成 5 秒 720p 视频需 60 积分。"
   },
   "Notifications": {
     "generationWillNotify": "生成时间较长，我们会在生成完成后通知你。",
@@ -197,14 +197,14 @@
     "badge": "限时优惠",
     "title": "准备好创作精彩视频了吗？",
     "subtitle": "加入正在使用 VideoAI 的创作者",
-    "description": "立即开始使用我们的免费试用创建专业视频",
+    "description": "选择模型，生成前确认所需积分。",
     "getStarted": "免费开始",
     "learnMore": "了解更多",
     "benefits": {
       "free": "{credits} 个免费积分开始",
       "noCard": "无需信用卡",
       "cancel": "随时取消",
-      "support": "7x24 客户支持"
+      "support": "邮件客服支持"
     },
     "generating": "生成中...",
     "readyIn": "就绪时间",
@@ -226,7 +226,7 @@
     },
     "commercial": {
       "question": "我可以将视频用于商业用途吗？",
-      "answer": "可以！使用我们的专业版和团队版计划生成的视频包含完整的商业许可，您可以将其用于营销、社交媒体和商业项目中。"
+      "answer": "商用前请核对套餐权益和模型提供商条款，确保您有权使用输入素材，且生成结果不侵犯第三方权利。"
     },
     "aiModels": {
       "question": "你们使用哪些 AI 模型？",
@@ -234,15 +234,15 @@
     },
     "credits": {
       "question": "积分系统是如何工作的？",
-      "answer": "您使用积分来生成视频。不同的模型和视频时长会消耗不同数量的积分。您可以购买积分包或订阅月度计划，以优惠价格获取稳定的积分。"
+      "answer": "默认 Seedance 2.0 生成 5 秒 720p 视频需 60 积分，注册赠送的 10 积分不足以生成一条默认视频。订阅按月或按年自动续费，直至取消。未用完的订阅积分在续费或订阅结束时清零。一次性积分包不会自动续费。"
     },
     "refund": {
       "question": "提供退款吗？",
-      "answer": "我们提供满意度保证。如果因系统错误导致视频生成失败，我们将退还积分。对于订阅付款，如果您不满意，请在 7 天内联系我们的支持团队。"
+      "answer": "生成失败将退回积分。除法律另有规定外，已支付费用一般不予退款。账单问题请将订单号发送至 support@donney.pro，详见退款政策。"
     },
     "support": {
       "question": "如何获取支持？",
-      "answer": "我们的专属支持团队 7x24 小时待命。您可以通过网站上的联系表格或发送邮件至 support@donney.pro 联系我们。"
+      "answer": "请将您的问题或生成任务编号发送至 support@donney.pro。"
     }
   },
   "Footer": {
@@ -253,6 +253,8 @@
     "copyright": "© {year} VideoAI. 保留所有权利。",
     "privacy": "隐私政策",
     "terms": "服务条款",
+    "acceptableUse": "可接受使用政策",
+    "refundPolicy": "退款政策",
     "cookie": "Cookie 政策",
     "imageToVideo": "图生视频",
     "textToVideo": "文生视频",
@@ -283,16 +285,17 @@
       },
       "basic": {
         "name": "基础版",
-        "description": "280 积分/月 - 适合轻度使用"
+        "description": "适合轻度使用"
       },
       "pro": {
         "name": "专业版",
-        "description": "960 积分/月 - 适合专业人士"
+        "description": "适合专业人士"
       },
       "team": {
         "name": "旗舰版",
-        "description": "2,850 积分/月 - 适合重度用户"
+        "description": "适合重度用户"
       },
+      "proPack": { "name": "专业积分包", "description": "一次性购买积分" },
       "standard": {
         "name": "标准积分包",
         "description": "960 积分 - 性价比之选"
@@ -327,6 +330,7 @@
     }
   },
   "PricingCards": {
+    "yearlySavings": "省 2 个月",
     "pricing": "定价",
     "slogan": "简单透明的价格",
     "onetime": "积分包",
@@ -549,8 +553,15 @@
       "used": "已用",
       "buyCredits": "购买积分",
       "history": "积分历史",
+      "migrationRequired": "原账户积分待迁移，请勿重复购买。请联系：",
+      "unavailable": "暂时无法读取积分信息，请稍后刷新或联系：",
       "loadMore": "加载更多",
       "types": {
+        "credit": "积分入账",
+        "debit": "积分扣除",
+        "video_generate": "视频生成",
+        "video_refund": "退回积分",
+        "admin_adjust": "管理员调整",
         "new_user": "新用户赠送",
         "order_pay": "积分包购买",
         "subscription": "订阅充值",

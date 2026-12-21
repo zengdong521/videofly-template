@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  CREDITS_CONFIG,
   getSubscriptionProducts,
   getOnetimeProducts,
   type CreditPackageConfig,
@@ -19,6 +18,14 @@ export interface CreditsDictionary {
   buy_credits?: string;
   packages: Record<string, { name: string; description: string }>;
   features: Record<string, string>;
+}
+
+// Only advertise capabilities that the generation flow actually provides.
+function visibleFeatures(pkg: CreditPackageConfig, dictionary: CreditsDictionary) {
+  return (pkg.features ?? [])
+    .map(key => key.replace("credits.features.", ""))
+    .filter(key => key === "hd_videos" || key === "fast_generation")
+    .map(key => dictionary.features[key] || key);
 }
 
 /**
@@ -43,7 +50,7 @@ function getPackageKey(productId: string, productName: string): string {
     "Ultimate Plan (Yearly)": "team",
     "Starter Pack": "starter",
     "Standard Pack": "standard",
-    "Pro Pack": "pro",
+    "Pro Pack": "proPack",
   };
 
   return nameToKeyMap[productName] || productId;
@@ -62,10 +69,7 @@ export function getLocalizedSubscriptionPackages(
     displayName: dictionary.packages[getPackageKey(pkg.id, pkg.name)]?.name || pkg.name,
     displayDescription:
       dictionary.packages[getPackageKey(pkg.id, pkg.name)]?.description || "",
-    localizedFeatures: (pkg.features || []).map((key: string) => {
-      const featureKey = key.replace("credits.features.", "");
-      return dictionary.features[featureKey] || key;
-    }),
+    localizedFeatures: visibleFeatures(pkg, dictionary),
   }));
 }
 
@@ -82,10 +86,7 @@ export function getLocalizedOnetimePackages(
     displayName: dictionary.packages[getPackageKey(pkg.id, pkg.name)]?.name || pkg.name,
     displayDescription:
       dictionary.packages[getPackageKey(pkg.id, pkg.name)]?.description || "",
-    localizedFeatures: (pkg.features || []).map((key: string) => {
-      const featureKey = key.replace("credits.features.", "");
-      return dictionary.features[featureKey] || key;
-    }),
+    localizedFeatures: visibleFeatures(pkg, dictionary),
   }));
 }
 

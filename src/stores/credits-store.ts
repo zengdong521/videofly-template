@@ -10,6 +10,7 @@ export interface CreditBalance {
   frozenCredits: number;
   availableCredits: number;
   expiringSoon: number;
+  activeProductId?: string;
   plan?: "FREE" | "PRO" | "BUSINESS" | null;
 }
 
@@ -109,6 +110,8 @@ export const useCreditsStore = create<CreditsState>()(
             });
           } catch (error) {
             set({
+              balance: null,
+              lastFetchedAt: null,
               error: error instanceof Error ? error.message : "Unknown error",
               isLoading: false,
             });

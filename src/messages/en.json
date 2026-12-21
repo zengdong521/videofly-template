@@ -48,7 +48,7 @@
       "users": "happy users",
       "rating": "user rating"
     },
-    "creditsHint": "{credits} free credits to start • No credit card required"
+    "creditsHint": "{credits} signup credits. The default 5s Seedance 2.0 video at 720p costs 60 credits."
   },
   "Notifications": {
     "generationWillNotify": "Generation may take a while. We'll notify you when it's ready.",
@@ -197,14 +197,14 @@
     "badge": "Limited Time Offer",
     "title": "Ready to Create Amazing Videos?",
     "subtitle": "Join creators using VideoAI",
-    "description": "Start creating professional videos today with our free trial",
+    "description": "Choose a model and check the credit cost before generating.",
     "getStarted": "Get Started Free",
     "learnMore": "Learn More",
     "benefits": {
       "free": "{credits} free credits to start",
       "noCard": "No credit card required",
       "cancel": "Cancel anytime",
-      "support": "24/7 customer support"
+      "support": "Email support"
     },
     "generating": "Generating...",
     "readyIn": "Ready in",
@@ -226,7 +226,7 @@
     },
     "commercial": {
       "question": "Can I use the videos for commercial purposes?",
-      "answer": "Yes! Videos generated with our Pro and Team plans come with a full commercial license, allowing you to use them in your marketing, social media, and commercial projects."
+      "answer": "Check your plan and the model provider’s terms before commercial use. You must have rights to the inputs and respect third-party rights in the output."
     },
     "aiModels": {
       "question": "Which AI models do you use?",
@@ -234,15 +234,15 @@
     },
     "credits": {
       "question": "How does the credit system work?",
-      "answer": "You use credits to generate videos. Different models and video durations consume different amounts of credits. You can purchase credit packs or subscribe to a monthly plan to receive a steady supply of credits at a discount."
+      "answer": "The default 5-second Seedance 2.0 video at 720p costs 60 credits. Sign-up includes 10 credits, not a full default video. Subscriptions renew monthly or annually until canceled. Unused subscription credits reset at renewal or when the subscription ends. One-time packs do not renew."
     },
     "refund": {
       "question": "Do you offer refunds?",
-      "answer": "We offer a satisfaction guarantee. If a generated video fails due to a system error, we will refund the credits. For subscription payments, please contact our support team within 7 days if you're not satisfied."
+      "answer": "Failed generations are credited back. Payments are generally non-refundable unless required by law. For billing issues, email support@donney.pro with your order ID. See our Refund Policy."
     },
     "support": {
       "question": "How can I get support?",
-      "answer": "Our dedicated support team is available 24/7. You can reach us via the contact form on our website or by emailing support@donney.pro."
+      "answer": "Email support@donney.pro with your question or generation ID."
     }
   },
   "Footer": {
@@ -253,6 +253,8 @@
     "copyright": "© {year} VideoAI. All rights reserved.",
     "privacy": "Privacy Policy",
     "terms": "Terms of Service",
+    "acceptableUse": "Acceptable Use Policy",
+    "refundPolicy": "Refund Policy",
     "cookie": "Cookie Policy",
     "imageToVideo": "Image to Video",
     "textToVideo": "Text to Video",
@@ -264,7 +266,7 @@
     "description": "Transform your ideas into stunning videos with AI.",
     "madeWith": "",
     "byTeam": "by VideoAI Team",
-    "affiliation": "VideoAI is not affiliated with OpenAI, Google DeepMind, or ByteDance.",
+    "affiliation": "VideoAI is an independent interface to third-party AI models. It is not affiliated with or endorsed by OpenAI, Google DeepMind or ByteDance.",
     "readAiDisclaimer": "Read the AI disclaimer"
   },
   "Credits": {
@@ -290,9 +292,10 @@
         "description": "Best for professionals"
       },
       "team": {
-        "name": "Team Plan",
+        "name": "Ultimate Plan",
         "description": "For teams and businesses"
       },
+      "proPack": { "name": "Pro Pack", "description": "One-time credit purchase" },
       "standard": {
         "name": "Standard Pack",
         "description": "One-time credit purchase"
@@ -327,6 +330,7 @@
     }
   },
   "PricingCards": {
+    "yearlySavings": "2 months free",
     "pricing": "Pricing",
     "slogan": "Simple, transparent pricing",
     "onetime": "One-time",
@@ -549,8 +553,15 @@
       "used": "used",
       "buyCredits": "Buy Credits",
       "history": "Credit History",
+      "migrationRequired": "Your previous balance needs migration. Please do not buy again. Contact",
+      "unavailable": "Could not load credit information. Try again later or contact",
       "loadMore": "Load More",
       "types": {
+        "credit": "Credit",
+        "debit": "Debit",
+        "video_generate": "Video generation",
+        "video_refund": "Credits returned",
+        "admin_adjust": "Admin adjustment",
         "new_user": "Welcome Bonus",
         "order_pay": "Credit Pack",
         "subscription": "Subscription",
