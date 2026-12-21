@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 
 import { requireAuth } from "@/lib/api/auth";
 import { getProductById } from "@/config/credits";
-import { generationClient, remote, walletFor } from "@/services/creem-generation";
+import { catalogProductId, generationClient, remote, walletFor } from "@/services/creem-generation";
 import { apiSuccess, handleApiError } from "@/lib/api/response";
 import { db } from "@/db";
 import { creditPackages } from "@/db/schema";
@@ -34,7 +34,7 @@ export async function GET(request: NextRequest) {
       return apiSuccess({
         user: { id: user.id, email: user.email, createdAt: user.createdAt },
         invoices: orders.items.map(order => {
-          const plan = getProductById(order.product);
+          const plan = getProductById(catalogProductId(order.product));
           return {
             id: order.id, userId: user.id, amount: (order.amountPaid ?? order.amount) / 100,
             currency: order.currency, status: order.status, createdAt: order.createdAt,

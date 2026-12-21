@@ -3,7 +3,7 @@ import { requireAuth } from "@/lib/api/auth";
 import { ApiError } from "@/lib/api/error";
 import { handleApiError } from "@/lib/api/response";
 import { getSiteUrl } from "@/lib/site-url";
-import { generationClient, isSubscriber, remote, walletFor } from "@/services/creem-generation";
+import { checkoutProductId, generationClient, isSubscriber, remote, walletFor } from "@/services/creem-generation";
 
 // Keep the Better Auth client contract, but never accept customer or referenceId from the browser.
 export async function POST(request: Request) {
@@ -15,7 +15,8 @@ export async function POST(request: Request) {
     const plan = getProductById(body?.productId);
     if (!plan) throw new ApiError("Unknown product", 400);
     const client = generationClient();
-    const { result } = await remote(() => client.products.get({ id: plan.id }));
+    const productId = checkoutProductId(plan.id);
+    const { result } = await remote(() => client.products.get({ id: productId }));
     const grants = result.features?.filter(f => f.customerCredits) ?? [];
     const grant = grants[0]?.customerCredits;
     if (result.status !== "active" || grants.length !== 1 || !grant?.requiresModeration ||
@@ -37,7 +38,7 @@ export async function POST(request: Request) {
       if (path && /^\/[\w/-]+$/.test(path) && !path.startsWith("//")) success.searchParams.set("returnTo", path);
     }
     const checkout = await remote(() => client.checkouts.create({
-      productId: plan.id, customer: { id: customerId }, successUrl: success.href,
+      productId, customer: { id: customerId }, successUrl: success.href,
       metadata: { referenceId: user.id, plan: plan.id },
     }));
     return Response.json({ url: checkout.checkoutUrl, redirect: true });

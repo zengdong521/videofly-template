@@ -1,18 +1,63 @@
 import { Creem } from "creem-genai";
 import { and, eq, gt, isNull, or } from "drizzle-orm";
+import { getProductById } from "@/config/credits";
 import { NEW_USER_GIFT } from "@/config/pricing-user";
 import { creditPackages, db, generationCharges, generationWallets, users } from "@/db";
 import { ApiError } from "@/lib/api/error";
 
-export function generationClient() {
+function generationMode() {
   const apiKey = process.env.CREEM_API_KEY;
   const mode = process.env.CREEM_GENERATION_MODE;
+  const vercelEnv = process.env.VERCEL_ENV;
+  const production = vercelEnv === "production" ||
+    (vercelEnv !== "preview" && process.env.NODE_ENV === "production");
   if (!apiKey || (mode !== "live" && mode !== "test") ||
     apiKey.startsWith("creem_test_") !== (mode === "test") ||
-    (mode === "test" && (process.env.VERCEL_ENV === "production" || process.env.NODE_ENV === "production"))) {
+    (mode === "test" && production) || (mode === "live" && vercelEnv === "preview")) {
     throw new ApiError("Generation billing is not configured", 503);
   }
+  return { apiKey, mode };
+}
+
+export function generationClient() {
+  const { apiKey, mode } = generationMode();
   return new Creem({ apiKey, server: mode === "test" ? "test" : "prod", timeoutMs: 8000 });
+}
+
+function sandboxProductIds() {
+  if (generationMode().mode !== "test") return null;
+  const config = process.env.CREEM_TEST_PRODUCT_IDS;
+  try {
+    const parsed: unknown = JSON.parse(config || "{}");
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error();
+    const mapping = new Map<string, string>();
+    const seen = new Set<string>();
+    for (const [live, test] of Object.entries(parsed)) {
+      if (!getProductById(live) || typeof test !== "string" || !/^prod_[a-zA-Z0-9]+$/.test(test) ||
+        getProductById(test) || seen.has(test)) throw new Error();
+      mapping.set(live, test);
+      seen.add(test);
+    }
+    return mapping;
+  } catch {
+    throw new ApiError("Sandbox product mappings are invalid", 503);
+  }
+}
+
+export function checkoutProductId(id: string) {
+  const mapping = sandboxProductIds();
+  if (!mapping) return id;
+  const sandboxId = mapping.get(id);
+  if (!sandboxId) throw new ApiError("This product is not configured in the sandbox", 503);
+  return sandboxId;
+}
+
+export function catalogProductId(id: string) {
+  const mapping = sandboxProductIds();
+  if (mapping) {
+    for (const [live, sandbox] of mapping) if (sandbox === id) return live;
+  }
+  return id;
 }
 
 // Never pass SDK errors (which may include complete requests) to API logging.

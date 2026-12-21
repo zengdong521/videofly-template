@@ -3,7 +3,7 @@ import { NextRequest } from "next/server";
 import { creditService } from "@/services/credit";
 import { db, videos, generationCharges } from "@/db";
 import { and, eq, sum } from "drizzle-orm";
-import { activeSubscription, generationClient, walletBalance, walletFor } from "@/services/creem-generation";
+import { activeSubscription, catalogProductId, generationClient, walletBalance, walletFor } from "@/services/creem-generation";
 
 import { requireAuth } from "@/lib/api/auth";
 import { apiSuccess, handleApiError } from "@/lib/api/response";
@@ -22,7 +22,9 @@ export async function GET(request: NextRequest) {
       ]);
       const usedCredits = Number(usage?.used ?? 0);
       return apiSuccess({ availableCredits, usedCredits, totalCredits: usedCredits + availableCredits,
-        activeProductId: typeof subscription?.product === "string" ? subscription.product : subscription?.product.id,
+        activeProductId: subscription && catalogProductId(
+          typeof subscription.product === "string" ? subscription.product : subscription.product.id
+        ),
         frozenCredits: 0, expiringSoon: 0, plan: subscription ? "PRO" : "FREE" });
     }
     const balance = await creditService.getBalance(user.id);

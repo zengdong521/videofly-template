@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { Creem } from "creem-genai";
-import { generationClient, screenAndDebit, screenMedia } from "../src/services/creem-generation";
+import { CREDIT_PACKAGES } from "../src/config/pricing-user";
+import { catalogProductId, checkoutProductId, generationClient, screenAndDebit, screenMedia } from "../src/services/creem-generation";
 
 const charge = { accountId: "acc_1", videoUuid: "vid_1", prompt: "Morning sun", cost: 60 };
 const allow = { id: "mod_1", decision: "allow", prompt: charge.prompt };
@@ -91,6 +92,49 @@ test("missing media service and mismatched credentials fail closed", async () =>
     assert.throws(generationClient, { status: 503 });
     await screenMedia("test", []);
     await assert.rejects(screenMedia("test", ["https://example.org/asset.jpg"]), { status: 503 });
+  } finally {
+    process.env = previous;
+  }
+});
+
+test("Vercel Preview accepts only test credentials even with production Node.js mode", () => {
+  const previous = process.env;
+  try {
+    process.env = { NODE_ENV: "production", VERCEL_ENV: "preview", CREEM_GENERATION_MODE: "test", CREEM_API_KEY: "creem_test_dummy" };
+    assert.doesNotThrow(generationClient);
+    process.env.VERCEL_ENV = "production";
+    assert.throws(generationClient, { status: 503 });
+    delete process.env.VERCEL_ENV;
+    assert.throws(generationClient, { status: 503 });
+    process.env.CREEM_GENERATION_MODE = "live";
+    process.env.CREEM_API_KEY = "creem_dummy";
+    assert.doesNotThrow(generationClient);
+    process.env.VERCEL_ENV = "preview";
+    assert.throws(generationClient, { status: 503 });
+  } finally {
+    process.env = previous;
+  }
+});
+
+test("sandbox checkout accepts mapped catalog plans without changing their display IDs", () => {
+  const previous = process.env;
+  const live = CREDIT_PACKAGES[0].id;
+  const sandbox = "prod_fakeSandbox";
+  try {
+    process.env = { NODE_ENV: "test", CREEM_GENERATION_MODE: "test", CREEM_API_KEY: "creem_test_dummy" };
+    assert.throws(() => checkoutProductId(live), { status: 503 });
+    process.env.CREEM_TEST_PRODUCT_IDS = JSON.stringify({ [live]: sandbox });
+    assert.equal(checkoutProductId(live), sandbox);
+    assert.equal(catalogProductId(sandbox), live);
+    assert.throws(() => checkoutProductId(CREDIT_PACKAGES[1].id), { status: 503 });
+    for (const bad of ["[]", JSON.stringify({ [live]: live }), JSON.stringify({ [live]: sandbox, [CREDIT_PACKAGES[1].id]: sandbox })]) {
+      process.env.CREEM_TEST_PRODUCT_IDS = bad;
+      assert.throws(() => checkoutProductId(live), { status: 503 });
+    }
+    process.env.CREEM_GENERATION_MODE = "live";
+    process.env.CREEM_API_KEY = "creem_dummy";
+    assert.equal(checkoutProductId(live), live);
+    assert.equal(catalogProductId(live), live);
   } finally {
     process.env = previous;
   }
