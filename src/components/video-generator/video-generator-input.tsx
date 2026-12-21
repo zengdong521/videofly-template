@@ -99,6 +99,7 @@ import {
 
 // Credit Calculator
 import { calculateVideoCredits } from "@/lib/credit-calculator";
+import { SafetyNotice } from "./safety-notice";
 
 // ============================================================================
 // Main Component
@@ -1401,6 +1402,7 @@ export function VideoGeneratorInput({
       </div>
 
       {/* Prompt Suggestions */}
+      <SafetyNotice />
       {promptTemplates.length > 0 && (
         <div className="mt-4 flex items-center gap-2 flex-wrap">
           <button

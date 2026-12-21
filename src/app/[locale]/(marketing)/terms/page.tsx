@@ -87,6 +87,7 @@ export default async function TermsPage({
                         </ul>
 
                         <h2>4.1 内容安全与适度性</h2>
+                        <p>禁止生成 NSFW、性暗示及有害内容。上传和生成须遵守<a href="/zh/acceptable-use-policy">可接受使用政策</a>。</p>
                         <p>
                             VideoAI 严格禁止使用本服务生成以下类型的内容：
                         </p>
@@ -107,6 +108,7 @@ export default async function TermsPage({
                         </p>
 
                         <h2>6. 积分与支付</h2>
+                        <p>订阅自动续费。取消续费、账单争议和任务失败退回积分详见<a href="/zh/refund-policy">退款政策</a>。</p>
                         <p>
                             本服务的某些功能需要使用积分。积分可以通过购买或订阅获得。除法律规定外，支付的所有费用均不可退还。我们保留随时更改价格和收费模式的权利。
                         </p>
@@ -162,6 +164,7 @@ export default async function TermsPage({
                         </ul>
 
                         <h2>4.1 Content Safety and Appropriateness</h2>
+                        <p>NSFW, sexually suggestive and harmful generations are prohibited. All uploads and generations must follow our <a href="/acceptable-use-policy">Acceptable Use Policy</a>.</p>
                         <p>
                             VideoAI strictly prohibits the use of this Service to generate the following types of content:
                         </p>
@@ -183,7 +186,7 @@ export default async function TermsPage({
 
                         <h2>6. Credits and Payments</h2>
                         <p>
-                            Certain features of the Service require credits. Credits can be obtained through purchase or subscription. Except as required by law, all fees paid are non-refundable. We reserve the right to change our prices and billing methods at any time.
+                            Credits are available in one-time packs or auto-renewing subscriptions. Except as required by law, payments are non-refundable. For cancellations, billing disputes and failed generations see our <a href="/refund-policy">Refund Policy</a>.
                         </p>
 
                         <h2>7. Disclaimer of Warranties</h2>

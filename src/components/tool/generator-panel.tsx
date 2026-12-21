@@ -1,5 +1,7 @@
 "use client";
 
+import { SafetyNotice } from "@/components/video-generator/safety-notice";
+
 /**
  * Generator Panel Component - Pollo.ai Style
  *
@@ -644,7 +646,7 @@ export function GeneratorPanel({
             </div>
           </div>
 
-          {/* Generate Button */}
+          <SafetyNotice />
           <button
             type="button"
             onClick={handleSubmit}
