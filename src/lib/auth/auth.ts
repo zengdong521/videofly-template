@@ -1,9 +1,10 @@
 import { betterAuth } from "better-auth";
-import { createAuthMiddleware } from "better-auth/api";
+import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { creem } from "@creem_io/better-auth";
 import { magicLink } from "better-auth/plugins";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
+import { after } from "next/server";
 
 import {
   CreditTransType,
@@ -13,6 +14,7 @@ import {
   getProductById,
   getProductExpiryDays,
 } from "@/config/credits";
+import { CREEM_VERIFICATION_PACK } from "@/config/pricing-user";
 
 import { creditPackages, db, users } from "@/db";
 import * as schema from "@/db/schema";
@@ -198,7 +200,7 @@ if (env.CREEM_API_KEY) {
       },
 
       // 处理一次性购买（checkout.completed 事件不触发 onGrantAccess）
-      onCheckoutCompleted: async (checkoutData) => {
+      onCheckoutCompleted: (checkoutData) => after(async () => {
         if (process.env.CREEM_GENERATION_MODE) return;
         // 只处理一次性购买（onetime）
         // billing_type 可能是 "onetime" 或 "one-time" 取决于 API 版本
@@ -219,8 +221,8 @@ if (env.CREEM_API_KEY) {
         if (credits <= 0) return;
 
         // 从 metadata 获取用户 ID
-        const referenceId = checkoutData.metadata?.referenceId as string | undefined;
-        if (!referenceId) {
+        const referenceId = checkoutData.metadata?.referenceId;
+        if (typeof referenceId !== "string" || !referenceId) {
           console.error(`[Creem] No referenceId in checkout metadata`);
           return;
         }
@@ -229,21 +231,11 @@ if (env.CREEM_API_KEY) {
         const orderId = typeof checkoutData.order === "object"
           ? checkoutData.order?.id
           : checkoutData.order;
-        const orderNo = orderId
-          ? `creem_${orderId}`
-          : `creem_onetime_${referenceId}_${Date.now()}`;
-
-        // 防止重复处理
-        const [existing] = await db
-          .select({ id: creditPackages.id })
-          .from(creditPackages)
-          .where(eq(creditPackages.orderNo, orderNo))
-          .limit(1);
-
-        if (existing) {
-          console.log(`[Creem] Duplicate checkout ignored: ${orderNo}`);
+        if (!orderId) {
+          console.error("[Creem] Missing order ID in checkout.completed");
           return;
         }
+        const orderNo = `creem_${orderId}`;
 
         const productName = product?.name ?? productConfig.id;
 
@@ -253,13 +245,14 @@ if (env.CREEM_API_KEY) {
           userId: referenceId,
           credits,
           orderNo,
+          deduplicateOrder: true,
           transType: CreditTransType.ORDER_PAY,
           expiryDays: getProductExpiryDays(productConfig),
           remark: `Creem payment: ${productName}`,
         });
 
         console.log(`[Creem] One-time purchase completed: ${orderNo}`);
-      },
+      }),
     })
   );
 }
@@ -286,6 +279,30 @@ export const auth = betterAuth({
 
   // Hooks - 自动赠送新用户积分（仅在注册时触发）
   hooks: {
+    before: createAuthMiddleware(async (ctx) => {
+      if (
+        ctx.path !== "/creem/create-checkout" ||
+        ctx.body?.productId !== CREEM_VERIFICATION_PACK.id
+      ) return;
+
+      const session = await getSessionFromCtx(ctx);
+      if (!session?.user) throw new APIError("UNAUTHORIZED");
+      if (!(session.user as User).isAdmin) throw new APIError("FORBIDDEN");
+
+      // Let the plugin fill in the session email and reference ID.
+      if (Object.keys(ctx.body).some((key) => key !== "productId")) {
+        throw new APIError("BAD_REQUEST", { message: "Unexpected checkout options" });
+      }
+
+      return {
+        context: {
+          body: {
+            productId: CREEM_VERIFICATION_PACK.id,
+            successUrl: new URL("/credits?payment=success", env.NEXT_PUBLIC_APP_URL).href,
+          },
+        },
+      };
+    }),
     after: createAuthMiddleware(async (ctx) => {
       // 只要有新 session 创建（注册或登录），都尝试检查并发放新用户积分
       // grantNewUserCredits 内部有幂等性检查，只会发放一次

@@ -63,6 +63,7 @@ import {
   CREDIT_EXPIRATION,
   SUBSCRIPTION_PRODUCTS,
   CREDIT_PACKAGES,
+  CREEM_VERIFICATION_PACK,
   VIDEO_MODEL_PRICING,
 } from "./pricing-user";
 
@@ -287,6 +288,19 @@ export function getOnetimeProducts(): CreditPackageConfig[] {
 
 /** 根据产品 ID 获取配置 */
 export function getProductById(productId: string): CreditPackageConfig | null {
+  if (productId === CREEM_VERIFICATION_PACK.id) {
+    return {
+      ...CREEM_VERIFICATION_PACK,
+      type: "one-time",
+      price: {
+        amount: usdToCents(CREEM_VERIFICATION_PACK.priceUsd),
+        currency: "USD",
+      },
+      expireDays: CREDIT_EXPIRATION.purchaseDays,
+      features: [],
+    };
+  }
+
   const all = {
     ...CREDITS_CONFIG.subscriptions,
     ...CREDITS_CONFIG.packages,

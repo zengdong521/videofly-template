@@ -1,4 +1,5 @@
 import { getProductById } from "@/config/credits";
+import { CREEM_VERIFICATION_PACK } from "@/config/pricing-user";
 import { requireAuth } from "@/lib/api/auth";
 import { ApiError } from "@/lib/api/error";
 import { handleApiError } from "@/lib/api/response";
@@ -14,6 +15,9 @@ export async function POST(request: Request) {
     const body = await request.json().catch(() => null);
     const plan = getProductById(body?.productId);
     if (!plan) throw new ApiError("Unknown product", 400);
+    if (plan.id === CREEM_VERIFICATION_PACK.id && !user.isAdmin) {
+      throw new ApiError("Forbidden", 403);
+    }
     const client = generationClient();
     const productId = checkoutProductId(plan.id);
     const { result } = await remote(() => client.products.get({ id: productId }));

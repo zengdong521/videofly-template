@@ -1,8 +1,14 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Settings, FileText, ExternalLink } from "@/components/ui/icons";
+import { CreemVerificationCheckout } from "@/components/admin/creem-verification-checkout";
+import { isCreemProvider } from "@/config/billing-provider";
+import { CREEM_VERIFICATION_PACK } from "@/config/pricing-user";
+import { env } from "@/lib/auth/env.mjs";
 
 export default function AdminSettingsPage() {
+  const billingMode = process.env.CREEM_GENERATION_MODE;
+
   return (
     <div className="space-y-6">
       <div>
@@ -13,6 +19,19 @@ export default function AdminSettingsPage() {
       </div>
 
       <div className="grid gap-6 md:grid-cols-2">
+        {isCreemProvider && env.CREEM_API_KEY && (billingMode === "live" || billingMode === "test") && (
+          <Card className="md:col-span-2">
+            <CardHeader>
+              <CardTitle>Creem Verification Pack</CardTitle>
+            </CardHeader>
+            <CardContent className="flex flex-wrap items-center justify-between gap-4">
+              <p className="text-sm text-muted-foreground">
+                {CREEM_VERIFICATION_PACK.credits} credits · {billingMode === "test" ? "Sandbox payment" : "One-time live payment"}
+              </p>
+              <CreemVerificationCheckout />
+            </CardContent>
+          </Card>
+        )}
         {/* Pricing Config */}
         <Card>
           <CardHeader>

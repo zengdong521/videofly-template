@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { Creem } from "creem-genai";
-import { CREDIT_PACKAGES } from "../src/config/pricing-user";
+import { getOnetimeProducts, getProductById } from "../src/config/credits";
+import { CREDIT_PACKAGES, CREEM_VERIFICATION_PACK } from "../src/config/pricing-user";
 import { catalogProductId, checkoutProductId, generationClient, screenAndDebit, screenMedia } from "../src/services/creem-generation";
 
 const charge = { accountId: "acc_1", videoUuid: "vid_1", prompt: "Morning sun", cost: 60 };
@@ -138,4 +139,13 @@ test("sandbox checkout accepts mapped catalog plans without changing their displ
   } finally {
     process.env = previous;
   }
+});
+
+test("the verification pack can be looked up without appearing in the public catalog", () => {
+  const { id } = CREEM_VERIFICATION_PACK;
+  const pack = getProductById(id);
+  assert.equal(pack?.credits, 60);
+  assert.deepEqual(pack?.price, { amount: 100, currency: "USD" });
+  assert.ok(!getOnetimeProducts().some(product => product.id === id));
+  assert.ok(!CREDIT_PACKAGES.some(product => product.id === id));
 });

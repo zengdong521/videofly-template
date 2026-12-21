@@ -240,6 +240,14 @@ export const CREDIT_PACKAGES: CreditPackageConfig[] = [
   },
 ];
 
+/** Live checkout verification pack, excluded from the public price list. */
+export const CREEM_VERIFICATION_PACK = {
+  id: "prod_1eOq0YhoGrinD4mNfqruns",
+  name: "Verification Pack",
+  priceUsd: 1,
+  credits: 60,
+} as const;
+
 // ============================================
 // 四、AI 模型积分计费
 // ============================================
