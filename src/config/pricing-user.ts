@@ -240,6 +240,25 @@ export const CREDIT_PACKAGES: CreditPackageConfig[] = [
   },
 ];
 
+/**
+ * 仅用于 Webhook 入账的积分包（不在定价页展示）
+ *
+ * 用于在 Creem 后台单独创建、不公开售卖的商品，例如正式环境付款验证用的 $1 商品。
+ * Webhook 收到这些商品的付款时会按这里的积分入账；定价页和购买入口不会列出它们。
+ *
+ * ⚠️ 只要 Creem 正式店铺里有能付款的商品，就必须在这里或上面的列表中登记，
+ * 否则付款成功后 Webhook 找不到商品，积分不会入账。
+ */
+export const WEBHOOK_ONLY_CREDIT_PACKAGES: CreditPackageConfig[] = [
+  {
+    id: "prod_1eOq0YhoGrinD4mNfqruns", // $1 正式付款验证商品
+    name: "Verification Pack",
+    priceUsd: 1,
+    credits: 60,
+    enabled: true,
+  },
+];
+
 // ============================================
 // 四、AI 模型积分计费
 // ============================================
